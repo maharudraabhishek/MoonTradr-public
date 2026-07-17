@@ -1,0 +1,8 @@
+packages:
+  - "."
+  - "workers/*"
+nodeLinker: hoisted
+autoInstallPeers: true
+allowBuilds:
+  bufferutil: false
+  utf-8-validate: false

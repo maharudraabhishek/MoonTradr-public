@@ -1,0 +1,222 @@
+name: Deploy to Appetize
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "APK source"
+        required: true
+        default: "latest-artifact"
+        type: choice
+        options:
+          - latest-artifact
+          - build-run-id
+          - apk-url
+      build_run_id:
+        description: "GitHub Actions run ID from Android APK workflow. Required only when source = build-run-id."
+        required: false
+        type: string
+      apk_url:
+        description: "Direct APK URL. Required only when source = apk-url."
+        required: false
+        type: string
+      note:
+        description: "Optional note for Appetize dashboard"
+        required: false
+        default: "MoonTradr manual APK deploy"
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy-appetize-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-appetize:
+    name: Upload APK to Appetize
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      INPUT_SOURCE: ${{ inputs.source }}
+      INPUT_BUILD_RUN_ID: ${{ inputs.build_run_id }}
+      INPUT_APK_URL: ${{ inputs.apk_url }}
+      INPUT_NOTE: ${{ inputs.note }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Verify Appetize authentication
+        shell: bash
+        env:
+          APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$APPETIZE_API_TOKEN" ]; then
+            echo "Missing required GitHub secret: APPETIZE_API_TOKEN" >&2
+            exit 1
+          fi
+          echo "Appetize authentication is configured."
+
+      - name: Resolve APK source
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SOURCE="$INPUT_SOURCE"
+          REPO="${GITHUB_REPOSITORY}"
+          DOWNLOAD_DIR="${RUNNER_TEMP}/downloaded-apk"
+
+          case "$SOURCE" in
+            latest-artifact|build-run-id|apk-url) ;;
+            *)
+              echo "Unsupported APK source." >&2
+              exit 1
+              ;;
+          esac
+
+          echo "Selected APK source: ${SOURCE}"
+          echo "Repository: ${REPO}"
+
+          if [ "$SOURCE" = "apk-url" ]; then
+            APK_URL="$INPUT_APK_URL"
+
+            if [ -z "$APK_URL" ]; then
+              echo "source=apk-url requires apk_url input." >&2
+              exit 1
+            fi
+
+            if [[ ! "$APK_URL" =~ ^https://[^[:space:]]+$ ]]; then
+              echo "apk_url must be a single HTTPS URL." >&2
+              exit 1
+            fi
+
+            echo "mode=url" >> "$GITHUB_OUTPUT"
+            echo "apk_url=$APK_URL" >> "$GITHUB_OUTPUT"
+            echo "Using APK URL input."
+            exit 0
+          fi
+
+          if [ "$SOURCE" = "build-run-id" ]; then
+            RUN_ID="$INPUT_BUILD_RUN_ID"
+
+            if [ -z "$RUN_ID" ]; then
+              echo "source=build-run-id requires build_run_id input." >&2
+              exit 1
+            fi
+
+            if [[ ! "$RUN_ID" =~ ^[0-9]+$ ]]; then
+              echo "build_run_id must contain digits only." >&2
+              exit 1
+            fi
+          else
+            RUN_ID="$(gh run list \
+              --repo "$REPO" \
+              --workflow android-apk.yml \
+              --status success \
+              --limit 1 \
+              --json databaseId \
+              --jq '.[0].databaseId')"
+
+            if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+              echo "No successful Android APK workflow run found." >&2
+              exit 1
+            fi
+          fi
+
+          echo "Using Android APK workflow run ID: $RUN_ID"
+
+          rm -rf "$DOWNLOAD_DIR"
+          mkdir -p "$DOWNLOAD_DIR"
+
+          gh run download "$RUN_ID" \
+            --repo "$REPO" \
+            --name moontradr-android-apk \
+            --dir "$DOWNLOAD_DIR"
+
+          APK_FILE="$(find "$DOWNLOAD_DIR" -maxdepth 5 -type f -name '*.apk' | head -n 1)"
+
+          if [ -z "$APK_FILE" ]; then
+            echo "No .apk file found in downloaded artifact." >&2
+            echo "Downloaded files:" >&2
+            find "$DOWNLOAD_DIR" -maxdepth 5 -type f -print >&2
+            exit 1
+          fi
+
+          echo "Downloaded APK file: $APK_FILE"
+
+          echo "mode=file" >> "$GITHUB_OUTPUT"
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "apk_file=$APK_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK URL to Appetize
+        if: steps.source.outputs.mode == 'url'
+        id: appetize_url
+        uses: appetizeio/github-action-appetize@ad90cd939d77bd5234ee5354ef7780e0bf4b7eaa # v1.0.5
+        with:
+          apiToken: ${{ secrets.APPETIZE_API_TOKEN }}
+          platform: android
+          appUrl: ${{ steps.source.outputs.apk_url }}
+          fileType: apk
+          note: ${{ env.INPUT_NOTE }}
+          timeout: 300
+
+      - name: Upload APK artifact to Appetize
+        if: steps.source.outputs.mode == 'file'
+        id: appetize_file
+        uses: appetizeio/github-action-appetize@ad90cd939d77bd5234ee5354ef7780e0bf4b7eaa # v1.0.5
+        with:
+          apiToken: ${{ secrets.APPETIZE_API_TOKEN }}
+          platform: android
+          appFile: ${{ steps.source.outputs.apk_file }}
+          fileType: apk
+          note: ${{ env.INPUT_NOTE }}
+          timeout: 300
+
+      - name: Print Appetize result from URL deploy
+        if: steps.source.outputs.mode == 'url'
+        shell: bash
+        env:
+          APPETIZE_PUBLIC_KEY: ${{ steps.appetize_url.outputs.publicKey }}
+        run: |
+          {
+            echo "## MoonTradr Appetize Deploy"
+            echo ""
+            echo "**Source:** APK URL"
+            echo ""
+            echo "**Appetize public key:** $APPETIZE_PUBLIC_KEY"
+            echo ""
+            echo "**Open in Appetize:**"
+            echo ""
+            echo "https://appetize.io/app/$APPETIZE_PUBLIC_KEY"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Print Appetize result from artifact deploy
+        if: steps.source.outputs.mode == 'file'
+        shell: bash
+        env:
+          SOURCE_RUN_ID: ${{ steps.source.outputs.run_id }}
+          SOURCE_APK_FILE: ${{ steps.source.outputs.apk_file }}
+          APPETIZE_PUBLIC_KEY: ${{ steps.appetize_file.outputs.publicKey }}
+        run: |
+          {
+            echo "## MoonTradr Appetize Deploy"
+            echo ""
+            echo "**Source:** GitHub artifact"
+            echo ""
+            echo "**Android APK workflow run ID:** $SOURCE_RUN_ID"
+            echo ""
+            echo "**APK file:** $SOURCE_APK_FILE"
+            echo ""
+            echo "**Appetize public key:** $APPETIZE_PUBLIC_KEY"
+            echo ""
+            echo "**Open in Appetize:**"
+            echo ""
+            echo "https://appetize.io/app/$APPETIZE_PUBLIC_KEY"
+          } >> "$GITHUB_STEP_SUMMARY"

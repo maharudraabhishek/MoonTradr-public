@@ -1,0 +1,63 @@
+{
+  "name": "moontradr-public",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@11.5.3",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "main": "index.ts",
+  "dependencies": {
+    "@ethersproject/shims": "^5.8.0",
+    "@expo/vector-icons": "^15.1.1",
+    "@privy-io/expo": "^0.69.4",
+    "@privy-io/expo-native-extensions": "^0.0.11",
+    "@react-navigation/bottom-tabs": "^7.18.3",
+    "@react-navigation/native": "^7.3.4",
+    "@react-navigation/native-stack": "^7.17.6",
+    "@solana/web3.js": "^1.98.4",
+    "@supabase/supabase-js": "^2.108.2",
+    "buffer": "^6.0.3",
+    "connect": "^3.7.0",
+    "expo": "~56.0.16",
+    "expo-apple-authentication": "~56.0.4",
+    "expo-application": "~56.0.3",
+    "expo-build-properties": "~56.0.23",
+    "expo-clipboard": "~56.0.4",
+    "expo-crypto": "~56.0.4",
+    "expo-linking": "~56.0.15",
+    "expo-font": "~56.0.7",
+    "expo-secure-store": "~56.0.4",
+    "expo-splash-screen": "~56.0.13",
+    "expo-status-bar": "~56.0.4",
+    "expo-system-ui": "~56.0.5",
+    "expo-web-browser": "~56.0.5",
+    "fast-text-encoding": "^1.0.6",
+    "nativewind": "^4.2.6",
+    "react": "19.2.3",
+    "react-native": "0.85.3",
+    "react-native-css-interop": "^0.2.6",
+    "react-native-gesture-handler": "^2.31.2",
+    "react-native-get-random-values": "^1.11.0",
+    "react-native-passkeys": "^0.4.1",
+    "react-native-reanimated": "4.3.1",
+    "react-native-safe-area-context": "^5.7.0",
+    "react-native-screens": "^4.25.2",
+    "react-native-svg": "15.15.4",
+    "react-native-webview": "13.16.1",
+    "react-native-worklets": "^0.8.3",
+    "tailwindcss": "^3.4.19"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "start:clear": "expo start --clear",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit"
+  }
+}

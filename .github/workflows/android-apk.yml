@@ -1,0 +1,261 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android-apk:
+    name: Build Android APK with EAS
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    env:
+      # EAS CLI expects EXPO_TOKEN. Store its value only as an Actions Secret.
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      # Expo public runtime config is embedded into the app bundle. Prefer
+      # repository Variables; the Secrets fallback preserves the current setup.
+      # Never place server-only credentials in an EXPO_PUBLIC_* variable.
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      EXPO_PUBLIC_BIRDEYE_WORKER_URL: ${{ vars.EXPO_PUBLIC_BIRDEYE_WORKER_URL || secrets.EXPO_PUBLIC_BIRDEYE_WORKER_URL }}
+      EXPO_PUBLIC_PRIVY_APP_ID: ${{ vars.EXPO_PUBLIC_PRIVY_APP_ID || secrets.EXPO_PUBLIC_PRIVY_APP_ID }}
+      EXPO_PUBLIC_PRIVY_CLIENT_ID: ${{ vars.EXPO_PUBLIC_PRIVY_CLIENT_ID || secrets.EXPO_PUBLIC_PRIVY_CLIENT_ID }}
+      EXPO_PUBLIC_SOLANA_NETWORK: ${{ vars.EXPO_PUBLIC_SOLANA_NETWORK || secrets.EXPO_PUBLIC_SOLANA_NETWORK }}
+      EXPO_PUBLIC_ALCHEMY_RPC_URL: ${{ vars.EXPO_PUBLIC_ALCHEMY_RPC_URL || secrets.EXPO_PUBLIC_ALCHEMY_RPC_URL }}
+      EXPO_PUBLIC_JUPITER_API_KEY: ${{ vars.EXPO_PUBLIC_JUPITER_API_KEY || secrets.EXPO_PUBLIC_JUPITER_API_KEY }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11.5.3
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
+        with:
+          eas-version: 20.0.0
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify required GitHub secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          required_vars=(
+            EXPO_TOKEN
+            EXPO_PUBLIC_SUPABASE_URL
+            EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+            EXPO_PUBLIC_BIRDEYE_WORKER_URL
+            EXPO_PUBLIC_PRIVY_APP_ID
+            EXPO_PUBLIC_PRIVY_CLIENT_ID
+            EXPO_PUBLIC_SOLANA_NETWORK
+            EXPO_PUBLIC_ALCHEMY_RPC_URL
+          )
+
+          missing=0
+
+          for name in "${required_vars[@]}"; do
+            value="$(printenv "$name" || true)"
+
+            if [ -z "$value" ]; then
+              echo "Missing required GitHub secret/env: $name" >&2
+              missing=1
+            else
+              echo "Found required env: $name"
+            fi
+          done
+
+          if [ "$missing" -ne 0 ]; then
+            echo "One or more required build env vars are missing." >&2
+            exit 1
+          fi
+
+          echo "All required GitHub build env vars are present."
+
+      - name: Sync Expo public env to EAS preview environment
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # WHY:
+          # EAS remote builds run on Expo servers, not inside this GitHub runner.
+          # GitHub Secrets must therefore be synced to the EAS "preview"
+          # environment so the remote build can inline EXPO_PUBLIC_* values.
+
+          public_vars=(
+            EXPO_PUBLIC_SUPABASE_URL
+            EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+            EXPO_PUBLIC_BIRDEYE_WORKER_URL
+            EXPO_PUBLIC_PRIVY_APP_ID
+            EXPO_PUBLIC_PRIVY_CLIENT_ID
+            EXPO_PUBLIC_SOLANA_NETWORK
+            EXPO_PUBLIC_ALCHEMY_RPC_URL
+            EXPO_PUBLIC_JUPITER_API_KEY
+          )
+
+          for name in "${public_vars[@]}"; do
+            value="$(printenv "$name")"
+
+            eas env:create preview \
+              --name "$name" \
+              --value "$value" \
+              --visibility sensitive \
+              --scope project \
+              --non-interactive \
+              --force
+
+            echo "Synced $name to EAS preview environment."
+          done
+
+      - name: Typecheck
+        run: pnpm exec tsc --noEmit
+
+      - name: Build Android APK and wait for artifact
+        id: eas_build
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          eas build \
+            --platform android \
+            --profile preview \
+            --non-interactive \
+            --wait \
+            --json > eas-build.json
+
+          node <<'NODE'
+          const fs = require("fs");
+
+          const raw = fs.readFileSync("eas-build.json", "utf8").trim();
+          if (!raw) {
+            throw new Error("eas-build.json is empty. EAS did not return JSON.");
+          }
+
+          const parsed = JSON.parse(raw);
+          const builds = Array.isArray(parsed) ? parsed : [parsed];
+          const build = builds.find((item) => item.platform === "ANDROID") ?? builds[0];
+
+          if (!build) {
+            throw new Error("No EAS build object found in eas-build.json.");
+          }
+
+          const status = build.status ?? build.buildStatus ?? "UNKNOWN";
+          if (!["FINISHED", "finished"].includes(status)) {
+            throw new Error(`EAS build did not finish successfully. Status: ${status}`);
+          }
+
+          const candidates = [
+            build.artifacts?.buildUrl,
+            build.artifacts?.applicationArchiveUrl,
+            build.artifact?.buildUrl,
+            build.applicationArchiveUrl,
+            build.buildUrl,
+            build.url
+          ].filter(Boolean);
+
+          const allStrings = [];
+          function walk(value) {
+            if (typeof value === "string") {
+              allStrings.push(value);
+              return;
+            }
+
+            if (Array.isArray(value)) {
+              value.forEach(walk);
+              return;
+            }
+
+            if (value && typeof value === "object") {
+              Object.values(value).forEach(walk);
+            }
+          }
+
+          walk(build);
+
+          const fallbackUrl = allStrings.find((value) =>
+            /^https?:\/\//.test(value) &&
+            (value.includes(".apk") || value.includes("/artifacts/") || value.includes("expo.dev/artifacts"))
+          );
+
+          const apkUrl = candidates.find((value) => /^https?:\/\//.test(value)) ?? fallbackUrl;
+
+          if (!apkUrl) {
+            console.error(JSON.stringify(build, null, 2));
+            throw new Error("Could not find APK artifact URL in EAS build JSON.");
+          }
+
+          const buildId = build.id ?? build.buildId ?? "unknown";
+
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `apk_url=${apkUrl}\n`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `build_id=${buildId}\n`);
+
+          fs.writeFileSync("apk-url.txt", `${apkUrl}\n`);
+          fs.writeFileSync("eas-build-id.txt", `${buildId}\n`);
+
+          console.log(`EAS build ID: ${buildId}`);
+          NODE
+
+      - name: Download APK from EAS
+        shell: bash
+        env:
+          APK_URL: ${{ steps.eas_build.outputs.apk_url }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p artifacts
+
+          curl \
+            --fail \
+            --location \
+            --retry 3 \
+            --retry-delay 5 \
+            "$APK_URL" \
+            --output artifacts/MoonTradr-preview.apk
+
+          test -s artifacts/MoonTradr-preview.apk
+
+          ls -lh artifacts/MoonTradr-preview.apk
+
+      - name: Upload APK as GitHub artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: moontradr-android-apk
+          path: |
+            artifacts/MoonTradr-preview.apk
+            eas-build-id.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Print APK build result
+        shell: bash
+        env:
+          EAS_BUILD_ID: ${{ steps.eas_build.outputs.build_id }}
+        run: |
+          {
+            echo "## MoonTradr Android APK"
+            echo ""
+            echo "**EAS build ID:** $EAS_BUILD_ID"
+            echo ""
+            echo "**GitHub artifact:** moontradr-android-apk"
+            echo ""
+            echo "Run the manual Deploy to Appetize workflow with source = latest-artifact if a browser demo is needed."
+          } >> "$GITHUB_STEP_SUMMARY"

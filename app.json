@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "MoonTradr Public",
+    "slug": "moontradr-public",
+    "scheme": "moontradr-public",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.maharudra.moontradr.public"
+    },
+    "android": {
+      "predictiveBackGestureEnabled": false,
+      "package": "com.maharudra.moontradr.public"
+    },
+    "web": {
+      "favicon": "./assets/moontradr-mark.png"
+    },
+    "plugins": [
+      "expo-build-properties",
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#02040B",
+          "image": "./assets/moontradr-mark.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#02040B",
+            "image": "./assets/moontradr-mark.png"
+          }
+        }
+      ]
+    ],
+    "extra": {}
+  }
+}
