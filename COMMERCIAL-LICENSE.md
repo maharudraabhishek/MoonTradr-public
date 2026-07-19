@@ -1,13 +1,16 @@
 # Commercial Licensing
 
-MoonTradr is distributed under the
-[PolyForm Noncommercial License 1.0.0](LICENSE). That license permits the
-non-commercial purposes described in its binding terms; it does not grant a
-commercial-use license.
+MoonTradr is available under a dual-licensing model. You may choose either of
+the following paths for the MoonTradr code owned by its copyright holders:
 
-For commercial evaluation, incorporation into a paid product or service,
-commercial hosting, resale, or another use outside the repository license,
-request separate written permission from
+1. Comply with the [GNU Affero General Public License v3.0 only](LICENSE)
+   (`AGPL-3.0-only`), including its source-sharing obligations when you convey
+   modified versions and when modified versions are used to provide network
+   services; or
+2. Obtain a separate commercial license under alternative proprietary terms.
+
+To discuss a commercial license for proprietary distribution, closed-source
+hosting, or other alternative terms, contact
 [maharudraabhishek](https://github.com/maharudraabhishek).
 
 Include the following in the request:
@@ -18,7 +21,10 @@ Include the following in the request:
 - expected users, geography, and duration; and
 - the requested commercial arrangement.
 
-A request does not grant permission. Commercial use is authorized only by a
-separate written agreement signed or otherwise expressly accepted by the rights
-holder. Third-party components remain subject to their own licenses.
+A request, evaluation, or discussion does not grant permission. Alternative
+terms apply only when the applicable rights holder provides a separate written
+agreement that expressly grants them. Until then, use of MoonTradr is governed
+by `AGPL-3.0-only`.
 
+Third-party components and assets retain their own licenses; this document does
+not grant rights in them.

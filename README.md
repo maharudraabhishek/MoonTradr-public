@@ -30,7 +30,7 @@
   <a href="https://www.alchemy.com/solana" title="Restricted Solana RPC provider"><img alt="Alchemy RPC" src="https://img.shields.io/badge/Alchemy-Solana_RPC-363FF9" /></a>
   <a href="https://expo.dev/eas" title="Expo Application Services cloud builds"><img alt="EAS Build" src="https://img.shields.io/badge/EAS-Preview_APK-000020?logo=expo&logoColor=white" /></a>
   <a href="https://appetize.io/" title="Optional browser-hosted Android demo"><img alt="Appetize" src="https://img.shields.io/badge/Appetize-Android_Demo-2F80ED" /></a>
-  <a href="LICENSE" title="Source-available software for permitted non-commercial purposes"><img alt="PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/License-PolyForm_Noncommercial_1.0.0-8A2BE2" /></a>
+  <a href="LICENSE" title="GNU Affero General Public License v3.0 only"><img alt="AGPL-3.0-only" src="https://img.shields.io/badge/License-AGPL--3.0--only-3DA639" /></a>
   <img alt="Experimental software" title="Experimental software; not financial advice" src="https://img.shields.io/badge/Status-Experimental-F59E0B" />
 </p>
 
@@ -719,9 +719,12 @@ For vulnerabilities, use [SECURITY.md](SECURITY.md), not a public issue.
 Copyright © 2026
 [maharudraabhishek](https://github.com/maharudraabhishek).
 
-MoonTradr is source-available under the
-[PolyForm Noncommercial License 1.0.0](LICENSE). The binding license permits the
-non-commercial purposes defined in its text. Commercial arrangements require a
-separate written agreement; see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+MoonTradr is open-source software licensed under the
+[GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). If
+you convey a modified version, or operate a modified version for users over a
+network, the AGPL can require you to make the corresponding source available to
+those users. A separate commercial license under alternative proprietary terms
+may be available; see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md). A request
+for commercial terms does not itself grant permission.
 Third-party packages retain their own licenses as summarized in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

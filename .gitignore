@@ -35,6 +35,8 @@ yarn-error.*
 
 # local env files
 .env
+.env.*
+!.env.example
 .env*.local
 
 # typescript
@@ -62,3 +64,9 @@ workers/**/.dev.vars.*
 .claude/
 status.md
 kb.md
+
+# Additional native credentials
+*.keystore
+google-services.json
+GoogleService-Info.plist
+credentials.json

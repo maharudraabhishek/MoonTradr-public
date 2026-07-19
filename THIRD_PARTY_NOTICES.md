@@ -1,14 +1,14 @@
 # Third-Party Notices
 
 MoonTradr depends on third-party software that remains licensed by its
-respective authors. The project's PolyForm license does not replace or narrow
-those licenses.
+respective authors. The project's `AGPL-3.0-only` license does not replace,
+extend, or narrow those licenses.
 
 Major runtime and development dependencies currently include:
 
 | Package | Version | Declared license |
 |---|---:|---|
-| Expo | 56.0.12 | MIT |
+| Expo | 56.0.16 | MIT |
 | React | 19.2.3 | MIT |
 | React Native | 0.85.3 | MIT |
 | TypeScript | 6.0.3 | Apache-2.0 |
@@ -22,4 +22,3 @@ Major runtime and development dependencies currently include:
 This summary is not exhaustive. Consult each installed package's manifest and
 license file, plus `pnpm-lock.yaml`, before redistribution. Product names and
 trademarks belong to their respective owners and do not imply endorsement.
-

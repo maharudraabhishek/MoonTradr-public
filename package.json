@@ -2,6 +2,7 @@
   "name": "moontradr-public",
   "version": "1.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "packageManager": "pnpm@11.5.3",
   "engines": {
     "node": ">=20.19.0"

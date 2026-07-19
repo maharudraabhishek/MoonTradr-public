@@ -1,0 +1,24 @@
+name: Feature request
+description: Propose a focused improvement to the Expo/Solana application.
+title: "feature: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Describe the user need, not only a preferred implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: Include affected mobile, wallet, provider, or network boundaries.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and risks
+      description: Note security, privacy, mainnet/devnet, or provider implications.
